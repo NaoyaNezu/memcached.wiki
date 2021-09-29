@@ -49,6 +49,45 @@ p (clock_id=clock_id@entry=0, flags=flags@entry=0, req=req@entry=0x7ffff7d45e70,
     at ../sysdeps/unix/sysv/linux/epoll_wait.c:30
 ```
 
-実際に何が行われているかを調べるために、memcached_threads_init()関数内の処理を詳しく見ていく。  
-ちなみにmemcached_threads_init()はthread.c内で定義されている。
+実際に何が行われているかを調べるために、thread.c内で定義されているmemcached_threads_init()関数内の処理を見ていくと、lru_lockやitem_lockなどの初期化処理をまず行っており、その後nthread分（デフォルトは４）のスレッド領域を確保し、それらの初期化を行っている。各スレッドはLIBEVENT＿THREAD構造体で管理される。最後に、`create_worker()`によってスレッドを実際に生成し走らせている。  
+実際にスレッドを呼び出す処理は以下のようなコードである。
+```
+for (i = 0; i < nthreads; i++) {
+        create_worker(worker_libevent, &threads[i]);
+    }
+```
+スレッドは生成された後、同じthread.c内で定義された、worker_libevent()関数の先頭から処理を開始することが読み取れる。
+
+```
+
+/*
+ * Worker thread: main event loop
+ */
+static void *worker_libevent(void *arg) {
+    LIBEVENT_THREAD *me = arg;
+
+    /* Any per-thread setup can happen here; memcached_thread_init() will block until
+     * all threads have finished initializing.
+     */
+    me->l = logger_create();
+    me->lru_bump_buf = item_lru_bump_buf_create();
+    if (me->l == NULL || me->lru_bump_buf == NULL) {
+        abort();
+    }
+
+    if (settings.drop_privileges) {
+        drop_worker_privileges();
+    }
+
+    register_thread_initialized();
+
+    event_base_loop(me->base, 0);
+
+    // same mechanism used to watch for all threads exiting.
+    register_thread_initialized();
+
+    event_base_free(me->base);
+    return NULL;
+}
+```
 
