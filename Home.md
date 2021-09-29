@@ -81,6 +81,7 @@ static void *worker_libevent(void *arg) {
 
     register_thread_initialized();
 
+    //イベントループの処理を開始
     event_base_loop(me->base, 0);
 
     // same mechanism used to watch for all threads exiting.
@@ -91,3 +92,11 @@ static void *worker_libevent(void *arg) {
 }
 ```
 
+
+
+### メモ
+・thread_libevent_processは、ローカルホストから接続されたときに処理が呼び出されている。（set時などにはよびだされていない）
+やること
+・生成されたスレッドは何をするスレッドなのか？
+・その他スレッド内の関数の挙動（いつ呼び出されるのか？など）
+・それらを踏まえてフォールトインジェクトをするための別スレッドをどのように生成するのか？
