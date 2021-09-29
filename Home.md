@@ -49,7 +49,7 @@ p (clock_id=clock_id@entry=0, flags=flags@entry=0, req=req@entry=0x7ffff7d45e70,
     at ../sysdeps/unix/sysv/linux/epoll_wait.c:30
 ```
 
-実際に何が行われているかを調べるために、thread.c内で定義されているmemcached_threads_init()関数内の処理を見ていくと、lru_lockやitem_lockなどの初期化処理をまず行っており、その後nthread分（デフォルトは４）のスレッド領域を確保し、それらの初期化を行っている。各スレッドはLIBEVENT＿THREAD構造体で管理される。最後に、`create_worker()`によってスレッドを実際に生成し走らせている。  
+実際に何が行われているかを調べるために、thread.c内で定義されているmemcached_threads_init()関数内の処理を見ていくと、lru_lockやitem_lockなどの初期化処理をまず行っており、その後nthread分（デフォルトは４）のスレッド領域を確保し、それらの初期化を行っている。(各スレッドはLIBEVENT＿THREAD構造体で管理される。)そして最後に、`create_worker()`によってスレッドを実際に生成し走らせている。  
 実際にスレッドを呼び出す処理は以下のようなコードである。
 ```
 for (i = 0; i < nthreads; i++) {
