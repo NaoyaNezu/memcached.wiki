@@ -92,6 +92,16 @@ static void *worker_libevent(void *arg) {
 }
 ```
 
+gdbで処理を追いながら実行していくと，新たなlocal hostから接続があったときに，これらのスレッド内でthread_libevent_processという関数が呼び出されて，接続の処理やらなんやらを行っている模様．
+接続依頼があったらこれらのスレッドが稼働して,thread_libevent_processを呼び出している様子．（メインスレッドでは接続処理を行っていないかも？）  
+thread_libevent_processの呼び出しが行われているのは，thread.c内のsetup_threadで呼び出されたevent_set()っぽい．
+```
+```
+event_setは第１引数（me->notify_event)が発生したときに，第４引数の関数（thread_libevent_process)を呼び出すようにセットしておく関数っぽい．
+
+また，set や get などのコマンドをlocalhost側で実行した場合に，これらのスレッドを動かすとlocalhost側で望んだ挙動がされていることからも，  
+これらのスレッドは，多数のアクセスに対して分散処理を行うためのスレッドなのではないかと思われる？
+
 
 
 ### メモ
