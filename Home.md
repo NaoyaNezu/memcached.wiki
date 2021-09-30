@@ -96,6 +96,8 @@ gdbで処理を追いながら実行していくと，新たなlocal hostから�
 接続依頼があったらこれらのスレッドが稼働して,thread_libevent_processを呼び出している様子．（メインスレッドでは接続処理を行っていないかも？）  
 thread_libevent_processの呼び出しが行われているのは，thread.c内のsetup_threadで呼び出されたevent_set()っぽい．
 ```
+ event_set(&me->notify_event, me->notify_receive_fd,
+              EV_READ | EV_PERSIST, thread_libevent_process, me);
 ```
 event_setは第１引数（me->notify_event)が発生したときに，第４引数の関数（thread_libevent_process)を呼び出すようにセットしておく関数っぽい．
 
@@ -105,8 +107,5 @@ event_setは第１引数（me->notify_event)が発生したときに，第４引
 
 
 ### メモ
-・thread_libevent_processは、ローカルホストから接続されたときに処理が呼び出されている。（set時などにはよびだされていない）
-やること
-・生成されたスレッドは何をするスレッドなのか？
 ・その他スレッド内の関数の挙動（いつ呼び出されるのか？など）
 ・それらを踏まえてフォールトインジェクトをするための別スレッドをどのように生成するのか？
