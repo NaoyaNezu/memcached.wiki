@@ -27,6 +27,8 @@ p (clock_id=clock_id@entry=0, flags=flags@entry=0, req=req@entry=0x7ffff7d45e70,
 ```
  名前から察するに恐らくログを記録しておくためのスレッドだと思われる。
 
+ーーーーーーーーーーーーーーーーーーーーーーーーーーーーーーーーーーーーーーーーーーーーーーーーーーーーーーーーーーーーーーーーーーーーーー
+
 引き続き、main関数内の処理を実行していくと、memcached_threads_init()関数の実行後に新たなスレッドが４つ生成されているのが確認できた。
 ```
 (gdb) i threads 
@@ -101,8 +103,24 @@ thread_libevent_processの呼び出しが行われているのは，thread.c内�
 ```
 event_setは第１引数（me->notify_event)が発生したときに，第４引数の関数（thread_libevent_process)を呼び出すようにセットしておく関数っぽい．
 
-また，set や get などのコマンドをlocalhost側で実行した場合に，これらのスレッドを動かすとlocalhost側で望んだ挙動がされていることからも， これらのスレッドは，多数のアクセスに対して分散処理を行うためのスレッドなのではないかと思われる？
+また，set や get などのコマンドをlocalhost側で実行した場合に，これらのスレッドを動かすとlocalhost側で望んだ挙動がされていることからも， これらのスレッドは，多数のアクセスに対して分散処理を行うためのスレッドなのではないかと思われる？  
+ちなみにこれらのスレッドの数は、memcached実行時のオプションで`-t`オプションをつけることで変更が可能である。
+```
+使用例: memcached -t 8
+```
 
+ーーーーーーーーーーーーーーーーーーーーーーーーーーーーーーーーーーーーーーーーーーーーーーーーーーーーーーーーーーーーーーーーーーーーーー
+
+その後も実行を続けていくと以下の４つの関数呼び出しで新たに4つスレッドが生成されているのが確認できた。
+
+```
+start_assoc_maintenance_thread()
+start_item_crawler_thread()
+start_lru_maintainer_thread(storage)
+start_slab_maintenance_thread()
+```
+
+恐らく名前から察するに、上からそれぞれ、ハッシュリスト、item、LRUリスト、slabを精査するためのバックグランドプロセスであると予想できる。
 
 
 ### メモ
