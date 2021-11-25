@@ -162,8 +162,8 @@ conn_nread：　　
 try_read_command(c)とcomplete_nread(c)の中で，itemの割り当てなどの主要な処理が行われている．
 
 ## try_read_commnad(c)
-try_read_commnadはconn構造体のフィールドの一部で，初期化の際に，try_read_command_udpかtry_read_command_negotiateのどちらかが割り当てられる模様．　　
-今回はtry_read_command_negotiateが呼び出される場合を考えると，実際にこれらの関数は処理を行っているわけではなく，設定された関数への橋渡しみたいな形で使われている様子．　　
+try_read_commnadはconn構造体のフィールドの一部で，初期化の際に，try_read_command_udpかtry_read_command_negotiateのどちらかが割り当てられる模様．  
+今回はtry_read_command_negotiateが呼び出される場合を考えると，実際にこれらの関数は処理を行っているわけではなく，設定された関数への橋渡しみたいな形で使われている様子．  
 今回の場合だと実際に処理が行われるのは，try_read_command_asciiっぽい．　　try_read_command_asciiの中で，process_commandを呼び出し，コマンドに応じた処理を行う．
 
 
