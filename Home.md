@@ -138,27 +138,32 @@ conn_shallow　：　保存せずに不要なバイトをshallowingする．
 # コマンド実行時の各関数のおおまかな挙動
 ## drive_machine
 conn->stateの状態によって処理を分岐する． SET時の各状態における条件分岐の流れは以下の様になる．  
-
+```
 クライアント接続時：conn_listeningの処理　⇛　break;  
-SETコマンドリクエスト時：conn_new_command　⇛　conn_waiting　⇛ (valueの入力を待って）break;  
-value入力時：conn_read ⇛　conn_parse_cmd ⇛　conn_nread
+SETコマンドリクエスト時：conn_new_command　⇛　conn_waiting　⇛ conn_read ⇛　conn_parse_cmd ⇛　conn_nread　(valueの入力を待って）待機;  
+value入力時： conn_nread内のcomplete_nread()の処理を実行；
 最後：conn_io_queue ⇛ conn_mwrite （TRANSMIT_COMPLETE）⇛ conn_new_cmd ⇛　conn_waiting ⇛　終了
+```
 
 value 入力時の動作をもう少し詳しく説明する．
+```
 conn_read：
 １．　if(!IS_UDP(c->transport))の中の処理に入る．　　
 ２．　res = try_read_network(c)を実行．　　
 ３． case READ_DATA_RECEIVEDに移動し，conn_set_state(c,conn_parse_cmd)を実行
+```
 
+```
 conn_parse_cmd：　　　　
 １． if(try_read_command(c) == 0 )の中の処理には入らずbreakする．
-
+```
+```
 conn_nread：　　
 １．　 if((((item*)c->item)->it_flags & ITEM_CHUNKED)==0)の中の処理に入る．　　
 ２．　 if(c->ritem,c->rcurr,tocopy）の処理に入り中の処理を一通り実行．　　
 ３．　　一旦breakして，またswitch文で conn_nreadの条件に入り， if(c->rlbytes==0) の処理の中に入る  
 ４． complete_nread(c) を実行．
-
+```
 try_read_command(c)とcomplete_nread(c)の中で，itemの割り当てなどの主要な処理が行われている．
 
 ## try_read_commnad(c)
@@ -176,3 +181,7 @@ try_read_commnadはconn構造体のフィールドの一部で，初期化の際
 ### メモ
 ・その他スレッド内の関数の挙動（いつ呼び出されるのか？など）
 ・それらを踏まえてフォールトインジェクトをするための別スレッドをどのように生成するのか？
+
+・split_slab_page_into_freelistの処理で，確保したスラブ内の全てのデータチャンクにおいて，it->nextを参照させ，全てのitemをリストでつなぎ，slabclass_t->slotsの部分でitemのfree_listの先頭を参照．　全てのitemをつなぐ際は，アドレスの大きいitemのnextフィールドにアドレスの若いitemへのポインタが格納される．（つまりスラブの末尾のitemをslotsの先頭で参照した，後ろ⇛前のfreeリストができあがる）
+
+
