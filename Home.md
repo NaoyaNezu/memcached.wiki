@@ -122,6 +122,56 @@ start_slab_maintenance_thread()
 
 恐らく名前から察するに、上からそれぞれ、ハッシュリスト、item、LRUリスト、slabを精査するためのバックグランドプロセスであると予想できる。
 
+# conn_statesの状態一覧
+conn構造体はクライアントとmemcachedのconnectionを管理するための構造体．
+
+conn_listening　：　ソケットが接続を待っている状態  
+conn_new_cmd　：　次のコマンドのための接続の準備を行う  
+conn_waiting　：　読み取り可能なソケットを待っている状態  
+conn_read　：　コマンドラインの読み取り  
+conn_parse_command ： input bufferの中身を各コマンドごとにパースする  
+conn_write　：　単純なレスポンスを書き出す？  
+conn_nread　：　固定されたバイト数の読み取り  
+conn_shallow　：　保存せずに不要なバイトをshallowingする．  
+・・・
+
+# SETコマンド実行時の各関数のおおまかな挙動
+## drive_machine
+conn->stateの状態によって処理を分岐する． SET時の各状態における条件分岐の流れは以下の様になる．  
+
+クライアント接続時：conn_listeningの処理　⇛　break;  
+SETコマンドリクエスト時：conn_new_command　⇛　conn_waiting　⇛ (valueの入力を待って）break;  
+value入力時：conn_read ⇛　conn_parse_cmd ⇛　conn_nread
+最後：conn_io_queue ⇛ conn_mwrite （TRANSMIT_COMPLETE）⇛ conn_new_cmd ⇛　conn_waiting ⇛　終了
+
+value 入力時の動作をもう少し詳しく説明する．
+conn_read：
+１．　if(!IS_UDP(c->transport))の中の処理に入る．　　
+２．　res = try_read_network(c)を実行．　　
+３． case READ_DATA_RECEIVEDに移動し，conn_set_state(c,conn_parse_cmd)を実行
+
+conn_parse_cmd：　　　　
+１． if(try_read_command(c) == 0 )の中の処理には入らずbreakする．
+
+conn_nread：　　
+１．　 if((((item*)c->item)->it_flags & ITEM_CHUNKED)==0)の中の処理に入る．　　
+２．　 if(c->ritem,c->rcurr,tocopy）の処理に入り中の処理を一通り実行．　　
+３．　　一旦breakして，またswitch文で conn_nreadの条件に入り， if(c->rlbytes==0) の処理の中に入る  
+４． complete_nread(c) を実行．
+
+try_read_command(c)とcomplete_nread(c)の中で，itemの割り当てなどの主要な処理が行われている．
+
+## try_read_commnad(c)
+try_read_commnadはconn構造体のフィールドの一部で，初期化の際に，try_read_command_udpかtry_read_command_negotiateのどちらかが割り当てられる模様．　　
+今回はtry_read_command_negotiateが呼び出される場合を考えると，実際にこれらの関数は処理を行っているわけではなく，設定された関数への橋渡しみたいな形で使われている様子．　　
+今回の場合だと実際に処理が行われるのは，try_read_command_asciiっぽい．　　try_read_command_asciiの中で，process_commandを呼び出し，コマンドに応じた処理を行う．
+
+
+　
+
+
+ 
+
 
 ### メモ
 ・その他スレッド内の関数の挙動（いつ呼び出されるのか？など）
