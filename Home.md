@@ -180,9 +180,9 @@ do_store_item内で，同一nameのitemがあるかと入力されているコ�
 二度目以降にsetが呼ばれる場合などは，replaceコマンドが内部で呼び出されることで，結果的に同一のkeyが重複して登録されないようになっている．
 
  # append・prepend実行時の挙動．
-基本的にはsetと一緒．do_store_item時の挙動がSETとは異なり，old_itが存在する場合の処理に入る．　　
+基本的にはsetと一緒．do_store_item時の挙動がSETとは異なり，old_itが存在する場合の処理に入る．　　  
 append時の流れとしては，まず，try_read_command時に，追加分のデータを格納するitem領域を確保しておく．　　
-そして，do_store_item時に，新たなiteｍ(new_it）を，すでにある同一key名のitem（old_it)と，追加分のデータが入っているitem（it)のvalueデータの合計サイズ分確保し，２つのvalueの中身を結合して格納する．　　
+そして，do_store_item時に，新たなiteｍ(new_it）を，すでにある同一key名のitem（old_it)と，追加分のデータが入っているitem（it)のvalueデータの合計サイズ分確保し，２つのvalueの中身を結合して格納する．  
 つまり，追加分と完成分の２回item領域を確保する処理が行われることになる．  
 データ格納後は，古いデータと追加分のデータ領域は，item_removeによって解放される．
 
