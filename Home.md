@@ -142,7 +142,7 @@ conn->stateの状態によって処理を分岐する． SET時の各状態に�
 クライアント接続時：conn_listeningの処理　⇛　break;  
 SETコマンドリクエスト時：conn_new_command　⇛　conn_waiting　⇛ conn_read ⇛　conn_parse_cmd ⇛　conn_nread　(valueの入力を待って）待機;  
 value入力時： conn_nread内のcomplete_nread()の処理を実行；
-最後：conn_io_queue ⇛ conn_mwrite （TRANSMIT_COMPLETE）⇛ conn_new_cmd ⇛　conn_waiting ⇛　終了
+最後：conn_new_command ⇛ conn_io_queue ⇛ conn_mwrite （TRANSMIT_COMPLETE）⇛ conn_new_cmd ⇛　conn_waiting ⇛　終了
 ```
 
 value 入力時の動作をもう少し詳しく説明する．
@@ -169,13 +169,22 @@ try_read_command(c)とcomplete_nread(c)の中で，itemの割り当てなどの�
 ## try_read_commnad(c)
 try_read_commnadはconn構造体のフィールドの一部で，初期化の際に，try_read_command_udpかtry_read_command_negotiateのどちらかが割り当てられる模様．  
 今回はtry_read_command_negotiateが呼び出される場合を考えると，実際にこれらの関数は処理を行っているわけではなく，設定された関数への橋渡しみたいな形で使われている様子．  
-今回の場合だと実際に処理が行われるのは，try_read_command_asciiっぽい．　　try_read_command_asciiの中で，process_commandを呼び出し，コマンドに応じた処理を行う．
+今回の場合だと実際に処理が行われるのは，try_read_command_asciiっぽい．　　try_read_command_asciiの中で，process_commandを呼び出し，コマンドに応じた処理を行う．  
+簡潔に言うと，try_read_command_asciiの中では，スラブの割り当てや，itemのフリーリストの作成，itemの基本的なメタデータ（nkey，exptime，ndataなど）の登録とkeyの登録［do_item_alloc内］を行っていることがわかった．
 
 
-　
+　## complete_nread(c)
+実際の処理を行っているのは，complete_nread_ascii.  
+do_store_item内で，同一nameのitemがあるかと入力されているコマンドによって処理を振り分けている．  
+初めてsetする場合には，do_item_linkが呼ばれる．その中のassoc_insertでハッシュテーブルへの登録，item_link_qでLRUリストの登録などを行っている．  
+二度目以降にsetが呼ばれる場合などは，replaceコマンドが内部で呼び出されることで，結果的に同一のkeyが重複して登録されないようになっている．
 
-
- 
+ # append・prepend実行時の挙動．
+基本的にはsetと一緒．do_store_item時の挙動がSETとは異なり，old_itが存在する場合の処理に入る．　　
+append時の流れとしては，まず，try_read_command時に，追加分のデータを格納するitem領域を確保しておく．　　
+そして，do_store_item時に，新たなiteｍ(new_it）を，すでにある同一key名のitem（old_it)と，追加分のデータが入っているitem（it)のvalueデータの合計サイズ分確保し，２つのvalueの中身を結合して格納する．　　
+つまり，追加分と完成分の２回item領域を確保する処理が行われることになる．  
+データ格納後は，古いデータと追加分のデータ領域は，item_removeによって解放される．
 
 
 ### メモ
