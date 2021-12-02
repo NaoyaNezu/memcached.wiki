@@ -186,6 +186,11 @@ append時の流れとしては，まず，try_read_command時に，追加分の�
 つまり，追加分と完成分の２回item領域を確保する処理が行われることになる．  
 データ格納後は，古いデータと追加分のデータ領域は，item_removeによって解放される．
 
+# item_crawler_thread の挙動
+item_crawler_threadは，一定の間隔で動作する．動作は，while文の先頭から始まり，for分で，crawler[]の中身をチェックしていく．　　
+crawlerのサイズはLARGESTID（256)である（LRUリストののHOT,WARM,COLD，TEMPをあわせたものと同じ）．  
+itemを保持していないインデックスの場合はcontinueによって，for文の先頭に戻る．　　
+保持している場合には，
 
 ### メモ
 ・その他スレッド内の関数の挙動（いつ呼び出されるのか？など）
