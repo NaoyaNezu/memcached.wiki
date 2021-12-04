@@ -1,21 +1,18 @@
-# memcached_data_structure
-memcachedにおけるデータ構造をまとめておく（記録用）
-
-## memoryの確保
+# memoryの確保
 memcachedでは後述のようにslabという単位でメモリを扱う．  
 memoryの確保はitemのsetコマンド実行時に空いているslabが存在していない時，mallocで１slab分の領域（通常は１MB）を確保している．（memcached.c内のmemory_allocate関数）  
 ただし，memcachedの実行時に”-L”オプションを合わせて実行することで，事前にまとめてメモリ領域を確保しておき，slabclass[0]でまとめて管理しておき，必要に応じてこのページプールからslab割当を行うという仕様で実行することもできる．どちらの形式で実行されているかはbool型のpreallocateという変数で管理される．
 
 
-## slabについて
+# slabについて
 memcachedでは，メモリの割り当てを slab という単位で行う．　slabを区切るサイズ（chunk size）ごとにslabclassと呼ばれる単位で管理する．  
 新たなデータを格納するときには，格納するデータサイズに合ったchunk sizeによってどのslabclassに割り当てるかを決める．
 
 <img src="https://user-images.githubusercontent.com/80235029/130391337-4ce554f2-b4a2-43fc-bafd-81efd5112746.png" width="600px">
 
 
-## 実際のコード上のslab管理
-### ・slabclass_t構造体（slab.c）
+# 実際のコード上のslab管理
+## slabclass_t構造体（slab.c）
 実際のコード上において，slab classは以下のslabclass_tという構造体で管理される．
 
 ```
@@ -33,7 +30,7 @@ typedef struct {
 } slabclass_t;
 ```
 
-### ・slabclass［］（slab.c）
+## slabclass［］（slab.c）
 各slabclass_t構造体は，slabclass［MAX_NUMBER_OF_SLAB_CLASSES］という配列で管理される．  
 デフォルトではMAX_NUMBER_OF_SLAB_CLASSES = 64である（memcached.h内）
 
@@ -55,7 +52,6 @@ static void *get_page_from_global_pool(void) {
     return ret;
 }
 ```
-
 
 ## itemについて
 memcachedでは，keyとvalueの組み合わせによる実際のデータをitemという構造体で管理する．データを保存するときには，itemのサイズ以上のchunk sizeを持つslabclass内のslabに保存される．
@@ -93,10 +89,13 @@ item構造体には，後述するLRUリストにおけるポインタ，Hashに
 itemのデータはslab上で下図のように配置される． itemはslabの末尾から割り当てられていく．　slabの大きさ（１MB）をchunk_sizeで割り，割り切れず余った部分の末尾の領域は使われない．  
 また，itemに割り当てられたchunk_sizeの内，56Byteはヘッダー領域として，item構造体のデータが格納されている．　（sizeof(item）は48Byteだが，実際には56Byteがヘッダ領域に割り当てられている．CASが関係ありそう？）  
 そのため，実際のデータはitemの先頭アドレスから56Byte先から格納される．　　
-詳しい配置やslabの割り当てられ方などは，後述の"その他メモ"の部分を参考にしてほしい．
+詳しい配置やslabの割り当てられ方などは，後述の"itemの中身を出力してみた"の部分を参考にしてほしい．
 
 <img src="https://user-images.githubusercontent.com/80235029/136646603-876a4b41-225a-4d66-923a-695f134ffc1d.png" width="800px">
 
+
+## itemの割り当てと削除
+前述したようにメモリの取得はslabという単位で行われる．
 
 ## itemの管理
 memcachedでは，個々のitemの管理はslabclass_t構造体が行っているわけではなく，LRUリストまたはHashテーブルを用いて行っている．用いて行っている．   
