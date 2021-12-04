@@ -1,13 +1,13 @@
 Welcome to the memcached wiki!
 
-# スレッド関連
+# gdbによるスレッドの探索
 memcachedのスレッドがどのように生成され，どう動いているかをgdbでプログラムの動作を追いながら調査した．　　　
 コマンドは以下のものである．
 ```
 $ gdb memcached
 ```
-とりあえずmain関数の先頭にbreak pointを設置し、動作しているプロセスを調べてみる。  
-稼働しているプロセスを調べるには`i threads`コマンドを使用する。
+とりあえずmain関数の先頭にbreak pointを設置し、動作しているスレッドを調べてみる。  
+稼働しているスレッドを調べるには`i threads`コマンドを使用する。
 ```
 (gdb) i threads 
   Id   Target Id                                    Frame 
@@ -25,9 +25,8 @@ $ gdb memcached
 p (clock_id=clock_id@entry=0, flags=flags@entry=0, req=req@entry=0x7ffff7d45e70,
     rem=rem@entry=0x0) at ../sysdeps/unix/sysv/linux/clock_nanosleep.c:78
 ```
- 名前から察するに恐らくログを記録しておくためのスレッドだと思われる。
-
-ーーーーーーーーーーーーーーーーーーーーーーーーーーーーーーーーーーーーーーーーーーーーーーーーーーー
+ 名前から察するに恐らくログを記録しておくためのスレッドだと思われる。  
+____
 
 引き続き、main関数内の処理を実行していくと、memcached_threads_init()関数の実行後に新たなスレッドが４つ生成されているのが確認できた。
 ```
@@ -95,7 +94,7 @@ static void *worker_libevent(void *arg) {
 ```
 
 gdbで処理を追いながら実行していくと，新たなlocal hostから接続があったときに，これらのスレッド内でthread_libevent_processという関数が呼び出されて，接続の処理やらなんやらを行っている模様．
-接続依頼があったらこれらのスレッドが稼働して,thread_libevent_processを呼び出している様子．（メインスレッドでは接続処理を行っていないかも？）  
+接続依頼があったらこれらのスレッドが稼働して,thread_libevent_processを呼び出している様子．  
 thread_libevent_processの呼び出しが行われているのは，thread.c内のsetup_threadで呼び出されたevent_set()っぽい．
 ```
  event_set(&me->notify_event, me->notify_receive_fd,
@@ -109,7 +108,7 @@ event_setは第１引数（me->notify_event)が発生したときに，第４引
 使用例: memcached -t 8
 ```
 
-ーーーーーーーーーーーーーーーーーーーーーーーーーーーーーーーーーーーーーーーーーーーーーーーーーーーーーーー
+____
 
 その後も実行を続けていくと以下の４つの関数呼び出しで新たに4つスレッドが生成されているのが確認できた。
 
@@ -120,4 +119,16 @@ start_lru_maintainer_thread(storage)
 start_slab_maintenance_thread()
 ```
 
-恐らく名前から察するに、上からそれぞれ、ハッシュリスト、item、LRUリスト、slabを精査するためのバックグランドプロセスであると予想できる。
+調べてみると恐らく，ハッシュリストの精査，exptime切れのitemの探索、参照頻度によってLRUリストを整頓、slabの調整を行うためのバックグランドプロセスであると思われる．
+
+# スレッドの種類
+
+スレッド　| 役割
+------|------
+main thread | コマンドの受け取りなど，memcachedのメインとなる処理を行うスレッド
+worker thread | 並列処理を実現するためのスレッド．イベントループ内の処理を分散して行う（デフォルトは４スレッド）
+logger thread | memcached実行時のログを残しておくためのスレッド
+assoc_maintenance thread | ハッシュリストを定期的に精査するスレッド
+item_crawler thread | 定期的に全itemを走査し，exptimeの切れたitemを削除するスレッド？
+lru_maintainer thread ｜ LRUリスト内のitemを参照頻度によって，HOT，WARM，COLDに状態分けし，リストが大きくなった際には参照頻度の低いitemを削除するスレッド
+slab_maintenance thread | slabを定期的に精査するスレッド？
