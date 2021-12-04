@@ -94,8 +94,8 @@ itemのデータはslab上で下図のように配置される． itemはslabの
 <img src="https://user-images.githubusercontent.com/80235029/136646603-876a4b41-225a-4d66-923a-695f134ffc1d.png" width="800px">
 
 ## itemの管理
-memcachedでは，個々のitemの管理はslabclass_t構造体が行っているわけではなく，LRUリストまたはHashテーブルを用いて行っている．　　
-LRUリストは，個々のitemのアクセス頻度ごとにリストを管理するためのもので，Hashテーブルは，keyに対応するvalueを検索するためのリストである．　　
+memcachedでは，個々のitemの管理はslabclass_t構造体が行っているわけではなく，LRUリストまたはHashテーブルを用いて行っている．  
+LRUリストは，個々のitemのアクセス頻度ごとにリストを管理するためのもので，Hashテーブルは，keyに対応するvalueを検索するためのリストである．  
 item構造体には，先述したように，それぞれのリストに対応するポインタを持っており,  
 
 　　　　　LRU   ⇛ next と prev  
@@ -103,9 +103,44 @@ item構造体には，先述したように，それぞれのリストに対応�
      
 をそれぞれ用いる．
 
+## itemの割り当てと削除
+前述したようにメモリの取得はslabという単位で行われる．新たにslabが割り当てられた時，slabはchunk_sizeごとに区切られ，各塊は空のitemとして初期化される．　　
+それぞれの空itemはfree_listとしてポインタでつながっており，free_listの先頭は，slabclass_t構造体のslotsフィールドで参照される．　　
+また，itemが削除される際は，実際にデータをメモリ上から消す処理を行うわけではなく，it_flagsフィールドの値によって，有効・無効が切り替えられ，無効なitemのアドレスはfree_listに追加される．
+
+## itemの状態
+itemの状態はitem構造体のit_flagsフィールドで管理される．各状態は， &演算と|演算によって，it_fieldsに追加・削除される．　これによって，複数のフラグを持った状態をit_fields変数で管理することが可能である．
+各状態はmemcached.h内で以下のように定義されている．　　
+```
+#define ITEM_LINKED 1
+#define ITEM_CAS 2
+
+/* temp */
+#define ITEM_SLABBED 4
+
+/* Item was fetched at least once in its lifetime */
+#define ITEM_FETCHED 8
+/* Appended on fetch, removed on LRU shuffling */
+#define ITEM_ACTIVE 16
+/* If an item's storage are chained chunks. */
+#define ITEM_CHUNKED 32
+#define ITEM_CHUNK 64
+/* ITEM_data bulk is external to item */
+#define ITEM_HDR 128
+/* additional 4 bytes for item client flags */
+#define ITEM_CFLAGS 256
+/* item has sent out a token already */
+#define ITEM_TOKEN_SENT 512
+/* reserved, in case tokens should be a 2-bit count in future */
+#define ITEM_TOKEN_RESERVED 1024
+/* if item has been marked as a stale value */
+#define ITEM_STALE 2048
+```
+
+
 # LRUによるitemの管理
 LRUリストはitem.c内のitem\*型の配列であるheads[]とtails[]で定義され，それぞれサイズはLARGEST_ID（256）である．  
-headsはリストの先頭，tailsはリストの末尾のitemへのポインタをそれぞれ持ち，初期値はどちらもnilである． 
+headsはリストの先頭，tailsはリストの末尾のitemへのポインタをそれぞれ持ち，初期値はどちらもnilである．  
 headsとtailsは大きく分けて，HOT，WARM，COLD,TEMPの4つの領域に分割されており，さらに各状態ごとにslabclass単位で分割される．  
 メモリがいっぱいになったときは，COLD領域に存在するitemから優先して削除される．  
 
