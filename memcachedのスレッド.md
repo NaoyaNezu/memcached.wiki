@@ -130,5 +130,5 @@ worker thread | 並列処理を実現するためのスレッド．イベント�
 logger thread | memcached実行時のログを残しておくためのスレッド
 assoc_maintenance thread | ハッシュリストを定期的に精査するスレッド
 item_crawler thread | 定期的に全itemを走査し，exptimeの切れたitemを削除するスレッド？
-lru_maintainer thread ｜ LRUリスト内のitemを参照頻度によって，HOT，WARM，COLDに状態分けし，リストが大きくなった際には参照頻度の低いitemを削除するスレッド
+lru_maintainer thread | LRUリスト内のitemを参照頻度によって，HOT，WARM，COLDに状態分けし，リストが大きくなった際には参照頻度の低いitemを削除するスレッド
 slab_maintenance thread | slabを定期的に精査するスレッド？
