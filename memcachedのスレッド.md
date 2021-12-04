@@ -1,7 +1,17 @@
-Welcome to the memcached wiki!
+# スレッドの種類
+
+スレッド　| 役割
+------|------
+main thread | コマンドの受け取りなど，memcachedのメインとなる処理を行うスレッド
+worker thread | 並列処理を実現するためのスレッド．イベントループ内の処理を分散して行う（デフォルトは４スレッド）
+logger thread | memcached実行時のログを残しておくためのスレッド
+assoc_maintenance thread | ハッシュリストを定期的に精査するスレッド
+item_crawler thread | 定期的に全itemを走査し，exptimeの切れたitemを削除するスレッド？
+lru_maintainer thread | LRUリスト内のitemを参照頻度によって，HOT，WARM，COLDに状態分けし，リストが大きくなった際には参照頻度の低いitemを削除するスレッド
+slab_maintenance thread | slabを定期的に精査するスレッド？
 
 # gdbによるスレッドの探索
-memcachedのスレッドがどのように生成され，どう動いているかをgdbでプログラムの動作を追いながら調査した．　　　
+上記のスレッド達がどのように生成され，どう動いているかをgdbでプログラムの動作を追いながら調査した．　　　
 コマンドは以下のものである．
 ```
 $ gdb memcached
@@ -120,15 +130,3 @@ start_slab_maintenance_thread()
 ```
 
 調べてみると恐らく，ハッシュリストの精査，exptime切れのitemの探索、参照頻度によってLRUリストを整頓、slabの調整を行うためのバックグランドプロセスであると思われる．
-
-# スレッドの種類
-
-スレッド　| 役割
-------|------
-main thread | コマンドの受け取りなど，memcachedのメインとなる処理を行うスレッド
-worker thread | 並列処理を実現するためのスレッド．イベントループ内の処理を分散して行う（デフォルトは４スレッド）
-logger thread | memcached実行時のログを残しておくためのスレッド
-assoc_maintenance thread | ハッシュリストを定期的に精査するスレッド
-item_crawler thread | 定期的に全itemを走査し，exptimeの切れたitemを削除するスレッド？
-lru_maintainer thread | LRUリスト内のitemを参照頻度によって，HOT，WARM，COLDに状態分けし，リストが大きくなった際には参照頻度の低いitemを削除するスレッド
-slab_maintenance thread | slabを定期的に精査するスレッド？
