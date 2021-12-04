@@ -89,7 +89,7 @@ item構造体には，後述するLRUリストにおけるポインタ，Hashに
 itemのデータはslab上で下図のように配置される． itemはslabの末尾から割り当てられていく．　slabの大きさ（１MB）をchunk_sizeで割り，割り切れず余った部分の末尾の領域は使われない．  
 また，itemに割り当てられたchunk_sizeの内，56Byteはヘッダー領域として，item構造体のデータが格納されている．　（sizeof(item）は48Byteだが，実際には56Byteがヘッダ領域に割り当てられている．CASが関係ありそう？）  
 そのため，実際のデータはitemの先頭アドレスから56Byte先から格納される．　　
-詳しい配置やslabの割り当てられ方などは，後述の"itemの中身を出力してみた"の部分を参考にしてほしい．
+詳しい配置やslabの割り当てられ方などは，後述の"補足"の部分を参考にしてほしい．
 
 <img src="https://user-images.githubusercontent.com/80235029/136646603-876a4b41-225a-4d66-923a-695f134ffc1d.png" width="800px">
 
@@ -109,7 +109,8 @@ item構造体には，先述したように，それぞれのリストに対応�
 また，itemが削除される際は，実際にデータをメモリ上から消す処理を行うわけではなく，it_flagsフィールドの値によって，有効・無効が切り替えられ，無効なitemのアドレスはfree_listに追加される．
 
 ## itemの状態
-itemの状態はitem構造体のit_flagsフィールドで管理される．各状態は， &演算と|演算によって，it_fieldsに追加・削除される．　これによって，複数のフラグを持った状態をit_fields変数で管理することが可能である．
+itemの状態はitem構造体のit_flagsフィールドで管理される．各状態は，&演算と|演算によって，it_fieldsに追加・削除される．  
+これによって，複数のフラグを持った状態をit_fields変数で管理することが可能である．  
 各状態はmemcached.h内で以下のように定義されている．　　
 ```
 #define ITEM_LINKED 1
@@ -136,7 +137,6 @@ itemの状態はitem構造体のit_flagsフィールドで管理される．各�
 /* if item has been marked as a stale value */
 #define ITEM_STALE 2048
 ```
-
 
 # LRUによるitemの管理
 LRUリストはitem.c内のitem\*型の配列であるheads[]とtails[]で定義され，それぞれサイズはLARGEST_ID（256）である．  
@@ -266,8 +266,9 @@ hashpowerはデフォルトでHASHPOWER_DEFAULT（=16)で定義されている�
 
 
 
-# その他メモ
-### ~~・setコマンド時に指定するデータサイズ + 63の値によって，割り当てられるslabclassが決まる．~~
+# 補足
+## itemが格納されるchunkはどのように決まるのか
+~~setコマンド時に指定するデータサイズ + 63の値によって，割り当てられるslabclassが決まる．~~
 
 ~~例）  
 set key1 0 0 6 ⇛ slabclass1（96Byte）  
@@ -306,7 +307,7 @@ keyとvalueの間はNULLで区切られており，valueの末尾には'\r'と'\
 したがってkey と value のデータサイズ + 3 + 56　の値によって割り当てられるslabが決められる． 
 
 
-### ・hashアルゴリズムはjenkinsのハッシュアルゴリズムというのが使われている様子
+## hashアルゴリズムはjenkinsのハッシュアルゴリズムというのが使われている様子
 hash()には，hash.cのhash_init()内でjenkins_hashというものが代入されている．  
 ちなみにjenkins_hashの中身は，jenkins_hash.c内で定義されている．
 ```
