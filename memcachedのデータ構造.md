@@ -11,8 +11,8 @@ memcachedでは，メモリの割り当てを slab という単位で行う．�
 <img src="https://user-images.githubusercontent.com/80235029/130391337-4ce554f2-b4a2-43fc-bafd-81efd5112746.png" width="600px">
 
 
-# 実際のコード上のslab管理
-## slabclass_t構造体（slab.c）
+## 実際のコード上のslab管理
+### slabclass_t構造体（slab.c）
 実際のコード上において，slab classは以下のslabclass_tという構造体で管理される．
 
 ```
@@ -30,7 +30,7 @@ typedef struct {
 } slabclass_t;
 ```
 
-## slabclass［］（slab.c）
+### slabclass［］（slab.c）
 各slabclass_t構造体は，slabclass［MAX_NUMBER_OF_SLAB_CLASSES］という配列で管理される．  
 デフォルトではMAX_NUMBER_OF_SLAB_CLASSES = 64である（memcached.h内）
 
@@ -53,7 +53,7 @@ static void *get_page_from_global_pool(void) {
 }
 ```
 
-## itemについて
+# itemについて
 memcachedでは，keyとvalueの組み合わせによる実際のデータをitemという構造体で管理する．データを保存するときには，itemのサイズ以上のchunk sizeを持つslabclass内のslabに保存される．
 
 ```
@@ -66,8 +66,8 @@ typedef struct _stritem {
     rel_time_t      time;       ⇛ 最後にアクセスされたtime
     rel_time_t      exptime;    ⇛ itemが失効するまでの時間
     int             nbytes;     ⇛ 実際のデータのサイズ
-    unsigned short  refcount;
-    uint16_t        it_flags;   /* ITEM_* above */
+    unsigned short  refcount;  ⇛　itemの参照状態を表す．
+    uint16_t        it_flags;   ⇛　Itemの状態を表す（有効か無効か，アクセス頻度が高いかなど）
     uint8_t         slabs_clsid; ⇛どのslabclassに存在しているか
     uint8_t         nkey;       ⇛keyのサイズ
     /* this odd type prevents type-punning issues when we do
@@ -93,20 +93,17 @@ itemのデータはslab上で下図のように配置される． itemはslabの
 
 <img src="https://user-images.githubusercontent.com/80235029/136646603-876a4b41-225a-4d66-923a-695f134ffc1d.png" width="800px">
 
-
-## itemの割り当てと削除
-前述したようにメモリの取得はslabという単位で行われる．
-
 ## itemの管理
-memcachedでは，個々のitemの管理はslabclass_t構造体が行っているわけではなく，LRUリストまたはHashテーブルを用いて行っている．用いて行っている．   
-LRUリストは，個々のitemのアクセス頻度ごとにリストを管理するためのもので，Hashテーブルは，keyに対応するvalueを検索するためのリストである．  item構造体には，先述したように，それぞれのリストに対応するポインタを持っており,  
+memcachedでは，個々のitemの管理はslabclass_t構造体が行っているわけではなく，LRUリストまたはHashテーブルを用いて行っている．　　
+LRUリストは，個々のitemのアクセス頻度ごとにリストを管理するためのもので，Hashテーブルは，keyに対応するvalueを検索するためのリストである．　　
+item構造体には，先述したように，それぞれのリストに対応するポインタを持っており,  
 
 　　　　　LRU   ⇛ next と prev  
 　　　　　Hash  ⇛ h_next  
      
 をそれぞれ用いる．
 
-## LRUの管理 
+# LRUによるitemの管理
 LRUリストはitem.c内のitem\*型の配列であるheads[]とtails[]で定義され，それぞれサイズはLARGEST_ID（256）である．  
 headsはリストの先頭，tailsはリストの末尾のitemへのポインタをそれぞれ持ち，初期値はどちらもnilである． 
 headsとtailsは大きく分けて，HOT，WARM，COLD,TEMPの4つの領域に分割されており，さらに各状態ごとにslabclass単位で分割される．  
@@ -124,8 +121,8 @@ HOT，WARM，COLD，TEMP領域の配列における先頭位置はそれぞれ�
 item構造体のslabs_clsidフィールドは，headsとtailsにおけるそのitemのインデックスを示す．  
 例） slabclass1のCOLD領域にいる場合　⇛ slabs_clsid = 1 + 128 = 129
 
-## Hashの管理
-### hashテーブルはどこで管理されているか？
+# Hashによるitemの管理
+## hashテーブルはどこで管理されているか？
 hashリストがどこでどのように管理されているのかを調べるために，proto_text.c内のprocess_get_command関数内を見ていくと，
 どうやらlimited_get()内でhashテーブルを検索してitemを見つけているっぽい．  
 memcached.cにあるlimited_get()内ではさらにitem_get()を呼び出している．
@@ -192,7 +189,7 @@ item *assoc_find(const char *key, const size_t nkey, const uint32_t hv) {
 }
 ```
 
-### primary_hashtableの型を調べる
+## primary_hashtableの型を調べる
 primary_hashtable自体はassoc.c内で以下のようにitem**型で定義されている．
 
 ```
@@ -231,6 +228,7 @@ hashpowerはデフォルトでHASHPOWER_DEFAULT（=16)で定義されている�
 と思ったのだが，primary_hashtableにアクセスしたところ，何故かprimary_hashtable[66045]まで参照できた．（つまり要素数は66046個ということになる）
 なんで確保した領域外にアクセスできるの？？？  
 ⇐調べたところ，C言語では確保した領域外へのアクセスも可能ではあるらしい．ただそれによるデータの安全性は保証されない．
+
 
 
 # その他メモ
